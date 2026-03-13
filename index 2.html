@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>TKD Manager Pro</title>
+    <style>
+        :root { --primary: #d32f2f; --dark: #1a1a1a; --light: #f4f4f4; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--light); padding: 20px; }
+        .container { max-width: 1000px; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.15); margin: auto; }
+        h1 { color: var(--primary); text-align: center; text-transform: uppercase; letter-spacing: 2px; border-bottom: 4px solid var(--dark); padding-bottom: 10px; }
+        
+        /* Onglets */
+        .tabs { display: flex; gap: 10px; margin-bottom: 20px; justify-content: center; }
+        .tab-btn { padding: 12px 25px; cursor: pointer; border: none; background: #ddd; font-weight: bold; border-radius: 5px; transition: 0.3s; }
+        .tab-btn.active { background: var(--primary); color: white; }
+        .tab-content { display: none; border-top: 1px solid #eee; padding-top: 20px; }
+        .tab-content.active { display: block; }
+
+        /* Formulaires */
+        .form-box { display: flex; flex-wrap: wrap; gap: 10px; background: #f9f9f9; padding: 15px; border-radius: 8px; margin-bottom: 20px; align-items: center; }
+        input, select { padding: 10px; border: 1px solid #ccc; border-radius: 5px; flex: 1; min-width: 150px; }
+        button.add-btn { background: var(--dark); color: white; border: none; padding: 10px 20px; cursor: pointer; border-radius: 5px; font-weight: bold; }
+        button.add-btn:hover { background: #333; }
+
+        /* Tableaux */
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; background: white; }
+        th, td { border: 1px solid #eee; padding: 15px; text-align: left; }
+        th { background: var(--dark); color: white; }
+        tr:nth-child(even) { background: #fafafa; }
+        
+        /* Status */
+        .badge { padding: 5px 10px; border-radius: 15px; font-size: 0.85em; font-weight: bold; }
+        .bg-paid { background: #e8f5e9; color: #2e7d32; }
+        .bg-unpaid { background: #ffebee; color: #c62828; }
+        .bg-low-stock { background: #fff3e0; color: #ef6c00; }
+        .action-btn { background: none; border: none; cursor: pointer; font-size: 1.2em; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🥋 Taekwondo Club Manager</h1>
+    
+    <div class="tabs">
+        <button class="tab-btn active" onclick="openTab('eleves')">👥 Élèves & Cotisations</button>
+        <button class="tab-btn" onclick="openTab('materiel')">📦 Stock Matériel</button>
+    </div>
+
+    <!-- ONGLET ÉLÈVES -->
+    <div id="eleves" class="tab-content active">
+        <div class="form-box">
+            <input type="text" id="studName" placeholder="Nom de l'élève">
+            <select id="studBelt">
+                <option value="Blanche">⚪ Blanche</option>
+                <option value="Jaune">🟡 Jaune</option>
+                <option value="Bleue">🔵 Bleue</option>
+                <option value="Rouge">🔴 Rouge</option>
+                <option value="Noire">⚫ Noire</option>
+            </select>
+            <input type="number" id="studFee" placeholder="Mensualité (€)">
+            <button class="add-btn" onclick="addItem('students')">Inscrire</button>
+        </div>
+        <table id="tableStudents">
+            <thead>
+                <tr>
+                    <th>Élève</th>
+                    <th>Grade</th>
+                    <th>Tarif</th>
+                    <th>Statut</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="bodyStudents"></tbody>
+        </table>
+    </div>
+
+    <!-- ONGLET MATÉRIEL -->
+    <div id="materiel" class="tab-content">
+        <div class="form-box">
+            <input type="text" id="matName" placeholder="Ex: Dobok Adulte, Pao...">
+            <input type="number" id="matQty" placeholder="Quantité">
+            <input type="text" id="matRef" placeholder="Référence/Taille">
+            <button class="add-btn" onclick="addItem('inventory')">Ajouter au Stock</button>
+        </div>
+        <table id="tableInventory">
+            <thead>
+                <tr>
+                    <th>Article</th>
+                    <th>Réf/Taille</th>
+                    <th>Quantité</th>
+                    <th>État</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="bodyInventory"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // Chargement des données
+    let data = JSON.parse(localStorage.getItem('tkd_app_data')) || { students: [], inventory: [] };
+
+    function openTab(tabName) {
+        document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(tabName).classList.add('active');
+        event.currentTarget.classList.add('active');
+    }
+
+    function addItem(type) {
+        if(type === 'students') {
+            const name = document.getElementById('studName').value;
+            const belt = document.getElementById('studBelt').value;
+            const fee = document.getElementById('studFee').value;
+            if(!name || !fee) return;
+            data.students.push({ id: Date.now(), name, belt, fee, paid: false });
+        } else {
+            const name = document.getElementById('matName').value;
+            const qty = parseInt(document.getElementById('matQty').value);
+            const ref = document.getElementById('matRef').value;
+            if(!name || isNaN(qty)) return;
+            data.inventory.push({ id: Date.now(), name, qty, ref });
+        }
+        saveAndRender();
+    }
+
+    function deleteItem(type, id) {
+        data[type] = data[type].filter(item => item.id !== id);
+        saveAndRender();
+    }
+
+    function togglePaid(id) {
+        const student = data.students.find(s => s.id === id);
+        student.paid = !student.paid;
+        saveAndRender();
+    }
+
+    function changeQty(id, delta) {
+        const item = data.inventory.find(i => i.id === id);
+        item.qty = Math.max(0, item.qty + delta);
+        saveAndRender();
+    }
+
+    function saveAndRender() {
+        localStorage.setItem('tkd_app_data', JSON.stringify(data));
+        
+        // Rendu Élèves
+        const bStud = document.getElementById('bodyStudents');
+        bStud.innerHTML = data.students.map(s => `
+            <tr>
+                <td><strong>${s.name}</strong></td>
+                <td>${s.belt}</td>
+                <td>${s.fee} €</td>
+                <td><span class="badge ${s.paid ? 'bg-paid' : 'bg-unpaid'}">${s.paid ? 'PAYÉ' : 'À PAYER'}</span></td>
+                <td>
+                    <button class="action-btn" onclick="togglePaid(${s.id})">💰</button>
+                    <button class="action-btn" onclick="deleteItem('students', ${s.id})">🗑️</button>
+                </td>
+            </tr>
+        `).join('');
+
+        // Rendu Inventaire
+        const bInv = document.getElementById('bodyInventory');
+        bInv.innerHTML = data.inventory.map(i => `
+            <tr>
+                <td><strong>${i.name}</strong></td>
+                <td>${i.ref || '-'}</td>
+                <td>${i.qty}</td>
+                <td>${i.qty < 3 ? '<span class="badge bg-low-stock">STOCK BAS</span>' : '<span class="badge bg-paid">OK</span>'}</td>
+                <td>
+                    <button class="action-btn" onclick="changeQty(${i.id}, 1)">➕</button>
+                    <button class="action-btn" onclick="changeQty(${i.id}, -1)">➖</button>
+                    <button class="action-btn" onclick="deleteItem('inventory', ${i.id})">🗑️</button>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    saveAndRender();
+</script>
+
+</body>
+</html>
